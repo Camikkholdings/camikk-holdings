@@ -81,9 +81,9 @@ export function LandingPage({ initialLanguage }: { initialLanguage: Language }) 
     <a className="skip-link" href="#content">{t.a11y.skip}</a>
     <Header t={t} language={language} onLanguageChange={changeLanguage} />
     <main id="content">
-      <Hero {...sectionProps} />
-      <TrustMetrics {...sectionProps} />
       <IntroVideo {...sectionProps} />
+      <TrustMetrics {...sectionProps} />
+      <Hero {...sectionProps} />
       <DecisionPaths {...sectionProps} />
       <IncludedServices {...sectionProps} />
       <StatePriceSelector t={t} language={language} />

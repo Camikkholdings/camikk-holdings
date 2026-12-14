@@ -16,7 +16,7 @@ function ConsultButton({ children, onClick, analytics, className = "" }: { child
 }
 
 export function Hero({ t, language, onConsult }: Props) {
-  return <section className="hero" id="top">
+  return <section className="hero">
     <Image className="hero-photo" src="/images/camikk-hero-bg.png" alt="" fill priority sizes="100vw" />
     <div className="hero-shade" />
     <div className="hero-ambient-glow" aria-hidden="true" />
@@ -81,7 +81,7 @@ export function IntroVideo({ t }: Props) {
   }, []);
 
   return (
-    <section className="video-section section-space reveal-on-scroll">
+    <section className="video-section section-space" id="top">
       <div className="container">
         <div className="video-header">
           <h2 className="video-title">{t.introVideo.title}</h2>
