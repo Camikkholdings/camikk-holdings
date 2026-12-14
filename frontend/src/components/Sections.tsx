@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, Clock3, Globe2, Headphones, MoveUpRight, ShieldAlert, Star } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Clock3, Globe2, Headphones, MoveUpRight, ShieldAlert, Star, Volume2 } from "lucide-react";
 import { BRAND } from "@/data/brand";
 import type { Translation, Language } from "@/locales";
 import { BrandLogo } from "./BrandLogo";
@@ -41,44 +41,110 @@ export function TrustMetrics({ t }: Props) {
   return <section className="trust-strip reveal-on-scroll"><div className="container trust-grid">{t.metrics.map((metric, index) => <div className="trust-item" key={metric}><strong>{numbers[index]}</strong><span>{metric}</span></div>)}</div></section>;
 }
 
-export function IntroVideo({ t }: Props) {
+export function IntroVideo({ t, language }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const soundBlockedRef = useRef(false);
+  const [needsSoundPrompt, setNeedsSoundPrompt] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || typeof window === "undefined" || !("IntersectionObserver" in window)) return;
+    if (!video || typeof window === "undefined") return;
 
-    // Set initial volume to 50%
-    video.volume = 0.5;
+    let isDisposed = false;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.3) {
-            video.volume = 0.5;
-            // Attempt to play with sound at 50% volume
-            video.muted = false;
-            const playPromise = video.play();
-            if (playPromise !== undefined) {
-              playPromise.catch((err) => {
-                // If browser blocks unmuted autoplay, fallback to muted so it continues playing
-                if (err.name === "NotAllowedError") {
-                  video.muted = true;
-                  video.play().catch(() => {});
-                }
-              });
+    const unlockSound = () => {
+      if (isDisposed || !video) return;
+      soundBlockedRef.current = false;
+      video.muted = false;
+      video.volume = 0.5;
+      if (video.paused) {
+        video.play().catch(() => {});
+      }
+      setNeedsSoundPrompt(false);
+      removeUnlockListeners();
+    };
+
+    const removeUnlockListeners = () => {
+      window.removeEventListener("pointerdown", unlockSound, true);
+      window.removeEventListener("touchstart", unlockSound, true);
+      window.removeEventListener("keydown", unlockSound, true);
+    };
+
+    const addUnlockListeners = () => {
+      window.addEventListener("pointerdown", unlockSound, { capture: true, passive: true });
+      window.addEventListener("touchstart", unlockSound, { capture: true, passive: true });
+      window.addEventListener("keydown", unlockSound, { capture: true, passive: true });
+    };
+
+    const attemptPlayWithSound = () => {
+      if (isDisposed) return;
+      video.volume = 0.5;
+      video.muted = false;
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            if (!isDisposed) {
+              soundBlockedRef.current = false;
+              setNeedsSoundPrompt(false);
             }
-          } else {
-            video.pause();
-          }
-        });
-      },
-      { threshold: [0, 0.3, 0.6] }
-    );
+          })
+          .catch((err) => {
+            if (isDisposed) return;
+            if (err?.name === "NotAllowedError") {
+              soundBlockedRef.current = true;
+              video.muted = true;
+              setNeedsSoundPrompt(true);
+              addUnlockListeners();
+              video.play().catch(() => {});
+            }
+          });
+      }
+    };
 
-    observer.observe(video);
-    return () => observer.disconnect();
+    // Intentar reproducir con sonido apenas cargue la página
+    attemptPlayWithSound();
+
+    let observer: IntersectionObserver | null = null;
+    if ("IntersectionObserver" in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.3) {
+              if (soundBlockedRef.current) {
+                video.muted = true;
+                video.play().catch(() => {});
+              } else {
+                attemptPlayWithSound();
+              }
+            } else {
+              video.pause();
+            }
+          });
+        },
+        { threshold: [0, 0.3, 0.6] }
+      );
+      observer.observe(video);
+    }
+
+    return () => {
+      isDisposed = true;
+      removeUnlockListeners();
+      observer?.disconnect();
+    };
   }, []);
+
+  const handleManualUnmute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    soundBlockedRef.current = false;
+    video.muted = false;
+    video.volume = 0.5;
+    if (video.paused) {
+      video.play().catch(() => {});
+    }
+    setNeedsSoundPrompt(false);
+  };
 
   return (
     <section className="video-section section-space" id="top">
@@ -89,12 +155,41 @@ export function IntroVideo({ t }: Props) {
         </div>
         <div className="video-wrapper">
           <div className="video-card">
+            {needsSoundPrompt && (
+              <button
+                type="button"
+                onClick={handleManualUnmute}
+                style={{
+                  position: "absolute",
+                  top: 14,
+                  right: 14,
+                  zIndex: 10,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "8px 14px",
+                  borderRadius: 999,
+                  border: "1px solid rgba(255,255,255,0.28)",
+                  background: "rgba(0, 23, 32, 0.82)",
+                  color: "#ffffff",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  backdropFilter: "blur(6px)",
+                  boxShadow: "0 4px 14px rgba(0, 0, 0, 0.3)",
+                }}
+              >
+                <Volume2 size={16} aria-hidden="true" />
+                <span>{language === "en" ? "Enable sound" : "Activar sonido"}</span>
+              </button>
+            )}
             <video
               ref={videoRef}
               className="intro-video-player"
+              autoPlay
               controls
               playsInline
-              preload="metadata"
+              preload="auto"
             >
               <source
                 src="https://camikk-loan-documents.s3.us-east-2.amazonaws.com/Videos+frontend/Miguel+-+landing+page+1040x1384.mp4"
