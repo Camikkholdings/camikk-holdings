@@ -6,6 +6,7 @@ import {
   DOSSIER_STATUS_LIST,
   normalizeDossierStatus
 } from '@/lib/adminData';
+import { exportDossierToPdf } from '@/lib/exportDossierPdf';
 
 export default function AdminPage() {
   // Auth state
@@ -43,6 +44,7 @@ export default function AdminPage() {
   const [editCompanyAddress, setEditCompanyAddress] = useState<string>('');
   const [editCompanyCityStateZip, setEditCompanyCityStateZip] = useState<string>('');
   const [savingDossier, setSavingDossier] = useState<boolean>(false);
+  const [exportingPdf, setExportingPdf] = useState<boolean>(false);
   const [showSsn, setShowSsn] = useState<boolean>(false);
 
   // Live New York Clock
@@ -202,6 +204,28 @@ export default function AdminPage() {
       }
       return next;
     });
+  };
+
+  const handleExportDossierPdf = async () => {
+    if (!selectedDossier || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      await exportDossierToPdf(selectedDossier, {
+        status: editDossierStatus,
+        stateFilingNumber: editStateFilingNumber,
+        assignedEin: editAssignedEin,
+        internalNotes: editDossierNotes,
+        ssnOrItin: editSsnOrItin,
+        companyAddress: editCompanyAddress,
+        companyCityStateZip: editCompanyCityStateZip,
+        members: editMembers,
+      });
+    } catch (err) {
+      console.error('Error al generar PDF:', err);
+      alert('No se pudo generar el PDF del expediente.');
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   const handleSaveDossier = async () => {
@@ -962,6 +986,30 @@ export default function AdminPage() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={handleExportDossierPdf}
+                  disabled={exportingPdf}
+                  className="admin-btn-sm"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 12px',
+                    fontWeight: 700,
+                    background: '#f8fafc',
+                    color: '#0f172a',
+                    borderColor: '#cbd5e1',
+                  }}
+                  title="Descargar toda la información del expediente en PDF"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>{exportingPdf ? 'Generando...' : 'Descargar PDF'}</span>
+                </button>
                 <button
                   onClick={() => setSelectedDossier(null)}
                   style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b' }}
